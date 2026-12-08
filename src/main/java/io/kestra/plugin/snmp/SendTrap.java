@@ -22,7 +22,11 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @Schema(
     title = "Send SNMP trap to manager",
-    description = "Builds and sends an SNMP v1/v2c/v3 trap to the configured host:port. Renders properties with the run context; defaults to localhost:162, version v2c, community public. v1/v2c use plaintext communities—use v3 with SHA256 (or higher) authentication and AES128 (or higher) privacy; legacy MD5, SHA (SHA-1), and DES options are deprecated."
+    description = """
+        Builds and sends an SNMP v1/v2c/v3 trap to the configured host:port.
+        Renders properties with the run context; defaults to localhost:162, version v2c, community public.
+        v1/v2c use plaintext communities—use v3 with `SHA256` (or higher) authentication and `AES128` privacy; legacy `MD5`, `SHA` (SHA-1), and `DES` options are deprecated.
+        For SNMPv3 traps, the sender engine ID is generated per run, so the receiving manager must accept the v3 user without a fixed engine ID."""
 )
 @Plugin(
     examples = {

@@ -52,7 +52,9 @@ public abstract class AbstractSnmpTask extends Task {
 
     @Schema(
         title = "SNMPv3 security settings",
-        description = "Username and optional auth/privacy protocols required for v3. Prefer SHA256 or higher for authentication and AES128 or higher for privacy."
+        description = """
+            Username and optional auth/privacy protocols required for v3.
+            Prefer `SHA256` or higher for authentication and `AES128` for privacy."""
     )
     @PluginProperty(group = "advanced")
     protected Property<V3Security> v3;
@@ -208,7 +210,8 @@ public abstract class AbstractSnmpTask extends Task {
             title = "Privacy protocol",
             description = """
                 Privacy (encryption) protocol for SNMPv3: `AES128` (recommended), `AES192`, `AES256`, or legacy `DES`; blank disables encryption.
-                `DES` is legacy, cryptographically weak (CWE-327, 56-bit key), and deprecated — retained only for compatibility with old devices that support no stronger algorithm. Prefer `AES128` or higher."""
+                `AES192` and `AES256` use SNMP4J's non-standard key extension (RFC 3826 standardizes only AES-128) and must match what the receiving manager expects.
+                `DES` is legacy, cryptographically weak (CWE-327, 56-bit key), and deprecated — retained only for compatibility with old devices that support no stronger algorithm. Prefer `AES128`."""
         )
         @PluginProperty(group = "advanced")
         private String privProtocol;

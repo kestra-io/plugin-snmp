@@ -29,7 +29,10 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @Schema(
     title = "Send SNMP INFORM with acknowledgment",
-    description = "Sends an SNMP v2c INFORM to the target host:port and waits for acknowledgment. Renders properties before sending; defaults to localhost:162, version v2c, community public, 1500 ms timeout, and one retry. v2c uses plaintext communities; store the community string as a secret."
+    description = """
+        Sends an SNMP v2c INFORM to the target host:port and waits for acknowledgment.
+        Renders properties before sending; defaults to localhost:162, version v2c, community public, 1500 ms timeout, and one retry.
+        v2c uses plaintext communities; store the community string as a secret."""
 )
 @Plugin(
     examples = {
