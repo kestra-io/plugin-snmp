@@ -76,7 +76,7 @@ public class SendInform extends AbstractSnmpTask implements RunnableTask<SendInf
         try (transport; var snmp = SnmpSession.open(transport, rV3 != null ? rV3.getEngineId() : null)) {
             transport.listen();
 
-            PDU pdu = rVersion.equalsIgnoreCase("v3") ? new ScopedPDU() : new PDU();
+            var pdu = rVersion.equalsIgnoreCase("v3") ? new ScopedPDU() : new PDU();
             pdu.setType(PDU.INFORM);
             pdu.add(new VariableBinding(SnmpConstants.snmpTrapOID, new OID(rTrapOid)));
             if (rBindings != null) {

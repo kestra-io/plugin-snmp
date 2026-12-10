@@ -42,7 +42,7 @@ class SendInformTest {
 
     @Test
     void testInformV3() throws Exception {
-        SendInform task = SendInform.builder()
+        var task = SendInform.builder()
             .host(Property.ofValue("localhost"))
             .port(Property.ofValue(162))
             .snmpVersion(Property.ofValue("v3"))
@@ -67,7 +67,7 @@ class SendInformTest {
             )
             .build();
 
-        SendInform.Output output = task.run(runContextFactory.of());
+        var output = task.run(runContextFactory.of());
         assertThat(output.isAcknowledged(), is(true));
     }
 }
