@@ -3,15 +3,22 @@ package io.kestra.plugin.snmp;
 import java.time.Instant;
 import java.util.HexFormat;
 
+import org.slf4j.Logger;
 import org.snmp4j.MessageDispatcherImpl;
 import org.snmp4j.Snmp;
 import org.snmp4j.TransportMapping;
+import org.snmp4j.mp.CounterSupport;
 import org.snmp4j.mp.MPv1;
 import org.snmp4j.mp.MPv2c;
 import org.snmp4j.mp.MPv3;
+import org.snmp4j.security.AuthMD5;
+import org.snmp4j.security.AuthSHA;
+import org.snmp4j.security.SecurityModel;
+import org.snmp4j.security.SecurityModels;
 import org.snmp4j.security.SecurityProtocols;
 import org.snmp4j.security.USM;
 import org.snmp4j.security.UsmUser;
+import org.snmp4j.smi.OID;
 import org.snmp4j.smi.OctetString;
 
 final class SnmpSession {
@@ -23,33 +30,60 @@ final class SnmpSession {
     private SnmpSession() {
     }
 
-    // One dispatcher, MPv3 and USM per run: nothing is registered in the JVM-wide SecurityModels, so concurrent runs don't share users
+    // Per-run MPv3, USM and SecurityProtocols, so runs never share users or legacy protocols
     static Snmp open(TransportMapping<?> transport, String engineIdHex) {
-        SecurityProtocols.getInstance().addDefaultProtocols();
+        var protocols = new SecurityProtocols(SecurityProtocols.SecurityProtocolSet.none);
+        protocols.addDefaultProtocols();
 
         var engineId = engineIdHex == null || engineIdHex.isBlank() ? new OctetString(MPv3.createLocalEngineID()) : parseEngineId(engineIdHex);
-        var usm = new USM(SecurityProtocols.getInstance(), engineId, ENGINE_BOOTS);
+        var usm = new USM(protocols, engineId, ENGINE_BOOTS);
         usm.setLocalEngine(engineId, ENGINE_BOOTS, engineTime(Instant.now()));
 
         var dispatcher = new MessageDispatcherImpl();
         dispatcher.addMessageProcessingModel(new MPv1());
         dispatcher.addMessageProcessingModel(new MPv2c());
-        dispatcher.addMessageProcessingModel(new MPv3(usm));
+        dispatcher.addMessageProcessingModel(
+            new MPv3(engineId.getValue(), null, protocols, SecurityModels.getCollection(new SecurityModel[] { usm }), CounterSupport.getInstance())
+        );
         return new Snmp(dispatcher, transport);
     }
 
-    static void addUser(Snmp snmp, AbstractSnmpTask.V3Security sec) {
+    static void addUser(Snmp snmp, AbstractSnmpTask.V3Security sec, Logger logger) {
+        if (
+            sec.getAuthProtocol() != null && !sec.getAuthProtocol().isBlank()
+                && AbstractSnmpTask.AuthProtocol.fromStringEnum(sec.getAuthProtocol()).isWeak()
+        ) {
+            logger.warn("SNMPv3 auth protocol '{}' is cryptographically weak and deprecated; prefer SHA256 or higher.", sec.getAuthProtocol());
+        }
+        if (
+            sec.getPrivProtocol() != null && !sec.getPrivProtocol().isBlank()
+                && AbstractSnmpTask.PrivProtocol.fromStringEnum(sec.getPrivProtocol()).isWeak()
+        ) {
+            logger.warn("SNMPv3 privacy protocol '{}' is cryptographically weak and deprecated; prefer AES128 or higher.", sec.getPrivProtocol());
+        }
+
         var username = new OctetString(sec.getUsername());
+        var authProtocol = AbstractSnmpTask.AuthProtocol.fromString(sec.getAuthProtocol());
+        enableLegacyAuthProtocol(snmp.getUSM().getSecurityProtocols(), authProtocol);
         snmp.getUSM().addUser(
             username,
             new UsmUser(
                 username,
-                AbstractSnmpTask.AuthProtocol.fromString(sec.getAuthProtocol()),
+                authProtocol,
                 sec.getAuthPassword() != null ? new OctetString(sec.getAuthPassword()) : null,
                 AbstractSnmpTask.PrivProtocol.fromString(sec.getPrivProtocol()),
                 sec.getPrivPassword() != null ? new OctetString(sec.getPrivPassword()) : null
             )
         );
+    }
+
+    // SNMP4J 3 dropped MD5 and SHA-1 from its defaults, so they are added only for a run that selects one
+    static void enableLegacyAuthProtocol(SecurityProtocols protocols, OID authProtocol) {
+        if (AuthMD5.ID.equals(authProtocol)) {
+            protocols.addAuthenticationProtocol(new AuthMD5());
+        } else if (AuthSHA.ID.equals(authProtocol)) {
+            protocols.addAuthenticationProtocol(new AuthSHA());
+        }
     }
 
     static int engineTime(Instant now) {
