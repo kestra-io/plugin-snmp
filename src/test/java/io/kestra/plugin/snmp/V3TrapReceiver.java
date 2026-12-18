@@ -14,6 +14,7 @@ import org.snmp4j.security.PrivAES128;
 import org.snmp4j.security.SecurityProtocols;
 import org.snmp4j.security.USM;
 import org.snmp4j.security.UsmUser;
+import org.snmp4j.smi.OID;
 import org.snmp4j.smi.OctetString;
 import org.snmp4j.smi.UdpAddress;
 import org.snmp4j.transport.DefaultUdpTransportMapping;
@@ -26,9 +27,10 @@ class V3TrapReceiver implements AutoCloseable {
     private final LinkedBlockingQueue<CommandResponderEvent<?>> received = new LinkedBlockingQueue<>();
 
     V3TrapReceiver() throws IOException {
-        SecurityProtocols.getInstance().addDefaultProtocols();
+        // Its own protocols (defaults plus MD5 and SHA, like an old manager), so the JVM-wide instance is left untouched
+        var protocols = new SecurityProtocols(SecurityProtocols.SecurityProtocolSet.maxCompatibility);
         transport = new DefaultUdpTransportMapping(new UdpAddress("127.0.0.1/0"));
-        usm = new USM(SecurityProtocols.getInstance(), new OctetString(MPv3.createLocalEngineID()), 0);
+        usm = new USM(protocols, new OctetString(MPv3.createLocalEngineID()), 0);
         var dispatcher = new MessageDispatcherImpl();
         dispatcher.addMessageProcessingModel(new MPv3(usm));
         snmp = new Snmp(dispatcher, transport);
@@ -41,10 +43,20 @@ class V3TrapReceiver implements AutoCloseable {
     }
 
     void addUser(String engineIdHex, String username, String authPassword, String privPassword) {
+        addUser(engineIdHex, username, AuthHMAC192SHA256.ID, authPassword, PrivAES128.ID, privPassword);
+    }
+
+    void addUser(String engineIdHex, String username, OID authProtocol, String authPassword, OID privProtocol, String privPassword) {
         usm.addUser(
             new OctetString(username),
             SnmpSession.parseEngineId(engineIdHex),
-            new UsmUser(new OctetString(username), AuthHMAC192SHA256.ID, new OctetString(authPassword), PrivAES128.ID, new OctetString(privPassword))
+            new UsmUser(
+                new OctetString(username),
+                authProtocol,
+                new OctetString(authPassword),
+                privProtocol,
+                privPassword != null ? new OctetString(privPassword) : null
+            )
         );
     }
 
