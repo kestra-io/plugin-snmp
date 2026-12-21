@@ -3,9 +3,10 @@ package io.kestra.plugin.snmp;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import io.kestra.core.junit.annotations.KestraTest;
-import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 
@@ -40,8 +41,15 @@ class SendInformTest {
         assertThat(output.isAcknowledged(), is(true));
     }
 
-    @Test
-    void testInformV3() throws Exception {
+    @ParameterizedTest(name = "auth {1}, priv {3}")
+    @CsvSource(
+        {
+            "kestra, SHA256, kestra-auth-pass, AES128, kestra-priv-pass",
+            "legacymd5, MD5, legacy-auth-pass, DES, legacy-priv-pass",
+            "legacysha, SHA, legacy-auth-pass, AES128, legacy-priv-pass"
+        }
+    )
+    void testInformV3(String username, String authProtocol, String authPassword, String privProtocol, String privPassword) throws Exception {
         var task = SendInform.builder()
             .host(Property.ofValue("localhost"))
             .port(Property.ofValue(162))
@@ -49,11 +57,11 @@ class SendInformTest {
             .v3(
                 Property.ofValue(
                     AbstractSnmpTask.V3Security.builder()
-                        .username("kestra")
-                        .authProtocol("SHA256")
-                        .authPassword("kestra-auth-pass")
-                        .privProtocol("AES128")
-                        .privPassword("kestra-priv-pass")
+                        .username(username)
+                        .authProtocol(authProtocol)
+                        .authPassword(authPassword)
+                        .privProtocol(privProtocol)
+                        .privPassword(privPassword)
                         .build()
                 )
             )
